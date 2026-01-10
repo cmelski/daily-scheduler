@@ -2,10 +2,10 @@
 /// <reference types="Cypress" />
 
 describe("Task Actions test suite", function () {
-  it("Add/Update daily task", function () {
+  it("Add/Update/Delete daily task", function () {
     let newTaskName = "newTask";
     let updatedTaskName = "updatedTask";
-    let cellDate = "";
+
     cy.visit("http://127.0.0.1:5002");
 
     cy.get("h1")
