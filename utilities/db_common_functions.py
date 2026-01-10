@@ -20,26 +20,6 @@ class DB_Common():
         cursor.close()
         return task_id
 
-    def execute_trade(self, trade_details):
-        cursor = self.connection.cursor
-
-        cursor.execute("""
-            INSERT INTO trade_blotter
-            (trade_status, timestamp, ccy_pair, direction, base_ccy, base_amount,
-             counter_ccy, counter_ccy_amount, rate, dealt_rate,
-             markup, profit, source, order_id)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            RETURNING trade_id, trade_status, timestamp, ccy_pair, direction,
-                      base_ccy, base_amount, counter_ccy, counter_ccy_amount,
-                      rate, dealt_rate, markup, profit, source, order_id;
-        """, trade_details)
-
-        new_trade = cursor.fetchone()
-        print(new_trade)
-        self.connection.commit()
-        cursor.close()
-
-        return new_trade
 
     def retrieve_tasks(self, start_date, end_date):
         cursor = self.connection.cursor
@@ -58,10 +38,10 @@ class DB_Common():
         return tasks
 
     def update_task(self, task_id, task_name):
-        cursor = self.connection.cursor
+        cursor = self.connection.cursor  # 👈 add parentheses
 
         if task_name.strip() == '':
-            # Delete task if empty
+            # Delete the task if text is empty
             cursor.execute("""
                 DELETE FROM daily_task
                 WHERE task_id = %s;
@@ -75,13 +55,17 @@ class DB_Common():
                 UPDATE daily_task
                 SET task = %s
                 WHERE task_id = %s
-                RETURNING task_id, date, task;
+                RETURNING task_id;
             """, (task_name, task_id))
 
             result = cursor.fetchone()
             self.connection.commit()
             cursor.close()
-            return result[0]  # task_id
+
+            if result:
+                return result[0]  # task_id
+            else:
+                return None
 
 
 

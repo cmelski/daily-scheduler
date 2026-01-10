@@ -2,9 +2,12 @@
 /// <reference types="Cypress" />
 
 describe("Task Actions test suite", function () {
-  it("Add daily task", function () {
-    let taskName = "finally";
+  it("Add/Update daily task", function () {
+    let newTaskName = "newTask";
+    let updatedTaskName = "updatedTask";
+    let cellDate = "";
     cy.visit("http://127.0.0.1:5002");
+
     cy.get("h1")
       .invoke("text") // Use .invoke('text') to get the text content.
       .then(($text) => {
@@ -17,48 +20,75 @@ describe("Task Actions test suite", function () {
       });
 
     //wait for dom to load all existing tasks for the days
+
     cy.wait(2000);
 
-    function addTaskToFirstEmptyDay(taskName) {
+    function taskAddUpdate(newTask, updatedTask) {
+      // --- Add Task ---
       cy.get("td")
         .not(".other-month")
         .find(".cell-content")
-        .then(($cells) => {
-          const emptyCell = Array.from($cells).find(
-            (cell) => cell.querySelectorAll(".task").length === 0
-          );
+        .filter((_, cell) => cell.querySelectorAll(".task").length === 0)
+        .first()
+        .as("targetCell")
+        .click({ position: "center" })
+        .type(newTask)
+        .then(() => {
+          cy.get(".cell-content").first().click();
+          // Verify
+          cy.get(".task").last().should("have.text", newTask);
+        });
 
-          if (!emptyCell) {
-            throw new Error("No empty cell found");
-          }
+      // --- Update Task ---
+      cy.get("td")
+        .not(".other-month")
+        .find(".cell-content")
+        .filter((_, cell) => cell.querySelectorAll(".task").length > 0)
+        .last()
+        .as("populatedCell");
 
-          cy.wrap(emptyCell).as("targetCell");
+      // Click the existing task
+      cy.get("@populatedCell")
+        .find(".task")
+        .last()
+        .click({ force: true }) // force ensures contentEditable receives focus
+        .type(`{selectall}${updatedTask}`);
 
-          // Click to create task
-          cy.get("@targetCell").click({ position: "center" });
+      // Verify update
+      cy.get("@populatedCell")
+        .find(".task")
+        .first()
+        .should("have.text", updatedTask);
 
-          // Wait for task to appear, then type
-          cy.get("@targetCell")
+      // --- Delete Task ---
+      cy.get("td")
+        .not(".other-month")
+        .find(".cell-content")
+        .filter((_, cell) => cell.querySelectorAll(".task").length > 0)
+        .last()
+        .as("populatedCell");
+
+      cy.get("@populatedCell")
+        .invoke("attr", "data-date")
+        .then((cellDate) => {
+          cy.log(`Cell date is ${cellDate}`);
+
+          // Focus task and delete text
+          cy.get("@populatedCell")
             .find(".task")
-            .should("exist")
             .last()
-            .click()
-            .type(taskName);
+            .click({ force: true })
+            .type("{selectall}{backspace}");
+
+          // Trigger blur
+          cy.get("body").click(0, 0);
+
+          // Assert task is gone
+          cy.get(`.cell-content[data-date="${cellDate}"]`)
+            .find(".task")
+            .should("not.exist");
         });
     }
-
-    addTaskToFirstEmptyDay(taskName);
-
-    //validate added task has been added to the correct cell
-
-    cy.get("@targetCell")
-      .find(".task")
-      .last()
-      .invoke("text")
-      .then((text) => {
-        const taskText = text.trim();
-        cy.log(`The task text is: ${taskText}`);
-        expect(taskText).to.equal(taskName);
-      });
+    taskAddUpdate(newTaskName, updatedTaskName);
   });
 });
